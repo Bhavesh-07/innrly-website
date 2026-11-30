@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -13,16 +13,33 @@ import {
 import appCss from "../styles.css?url";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
-import { StickyMobileCta } from "@/components/site/StickyMobileCta";
-import { DesktopScrollCta } from "@/components/site/DesktopScrollCta";
-import { DevLeadBanner } from "@/components/site/DevLeadBanner";
-import { DevAnalyticsBanner } from "@/components/site/DevAnalyticsBanner";
 import { AnalyticsProvider } from "@/components/site/AnalyticsProvider";
-import { Toaster } from "@/components/ui/sonner";
-import { CookieConsent } from "@/components/site/CookieConsent";
-import { TrialModal } from "@/components/site/TrialModal";
-import { CursorGlow } from "@/components/site/CursorGlow";
 import { fetchSiteScripts, defaultSiteScripts, type SiteScriptsSettings } from "@/lib/scripts";
+
+const StickyMobileCta = lazy(() =>
+  import("@/components/site/StickyMobileCta").then((m) => ({ default: m.StickyMobileCta }))
+);
+const DesktopScrollCta = lazy(() =>
+  import("@/components/site/DesktopScrollCta").then((m) => ({ default: m.DesktopScrollCta }))
+);
+const DevLeadBanner = lazy(() =>
+  import("@/components/site/DevLeadBanner").then((m) => ({ default: m.DevLeadBanner }))
+);
+const DevAnalyticsBanner = lazy(() =>
+  import("@/components/site/DevAnalyticsBanner").then((m) => ({ default: m.DevAnalyticsBanner }))
+);
+const Toaster = lazy(() =>
+  import("@/components/ui/sonner").then((m) => ({ default: m.Toaster }))
+);
+const CookieConsent = lazy(() =>
+  import("@/components/site/CookieConsent").then((m) => ({ default: m.CookieConsent }))
+);
+const TrialModal = lazy(() =>
+  import("@/components/site/TrialModal").then((m) => ({ default: m.TrialModal }))
+);
+const CursorGlow = lazy(() =>
+  import("@/components/site/CursorGlow").then((m) => ({ default: m.CursorGlow }))
+);
 
 function NotFoundComponent() {
   return (
@@ -177,7 +194,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               availableLanguage: "en",
             },
           ],
-          sameAs: ["https://www.linkedin.com/company/innrly", "https://x.com/innrly"],
+          sameAs: [
+            "https://www.linkedin.com/company/innrly",
+            "https://play.google.com/store/apps/details?id=com.mystic.innrly",
+            "https://apps.apple.com/us/app/innrly/id1575666312",
+            "https://apps.apple.com/us/app/innrly-shift-team/id6803081220",
+          ],
         }),
       },
       {
@@ -369,6 +391,12 @@ function RootComponent() {
     routerState.location.pathname.startsWith("/control-hub") || 
     routerState.location.pathname.startsWith("/admin");
 
+  const [clientReady, setClientReady] = useState(false);
+
+  useEffect(() => {
+    setClientReady(true);
+  }, []);
+
   useEffect(() => {
     if (isAdminRoute) {
       document.documentElement.classList.remove("dark");
@@ -390,7 +418,11 @@ function RootComponent() {
         <div className="min-h-screen h-full w-full bg-[#f8f9fa] flex flex-col">
           <Outlet />
         </div>
-        <Toaster />
+        {clientReady && (
+          <Suspense fallback={null}>
+            <Toaster />
+          </Suspense>
+        )}
       </QueryClientProvider>
     );
   }
@@ -413,8 +445,12 @@ function RootComponent() {
         Skip to main content
       </a>
       <div className="flex min-h-dvh flex-col pb-20 sm:pb-0">
-        <DevLeadBanner />
-        <DevAnalyticsBanner />
+        {clientReady && (
+          <Suspense fallback={null}>
+            <DevLeadBanner />
+            <DevAnalyticsBanner />
+          </Suspense>
+        )}
         <Header />
         <main id="main" className="cursor-glow-zone flex-1">
           <Outlet />
@@ -422,12 +458,16 @@ function RootComponent() {
         <Footer />
       </div>
       <AnalyticsProvider />
-      <StickyMobileCta />
-      <DesktopScrollCta />
-      <CookieConsent />
-      {!isOnboardingRoute && <TrialModal />}
-      <CursorGlow />
-      <Toaster />
+      {clientReady && (
+        <Suspense fallback={null}>
+          <StickyMobileCta />
+          <DesktopScrollCta />
+          <CookieConsent />
+          {!isOnboardingRoute && <TrialModal />}
+          <CursorGlow />
+          <Toaster />
+        </Suspense>
+      )}
     </QueryClientProvider>
   );
 }

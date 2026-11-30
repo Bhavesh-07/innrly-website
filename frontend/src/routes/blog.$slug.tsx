@@ -8,12 +8,34 @@ type Post = {
   metaTitle?: string;
   description?: string;
   date: string;
+  updatedAt?: string;
   image?: string;
   imageAlt?: string;
   source?: { label: string; url: string };
   faq?: { q: string; a: string }[];
   body: string[];
 };
+
+function formatIsoWithOffset(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  // Already has timezone offset (Z or +HH:MM / -HH:MM)
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
+    return trimmed;
+  }
+  // Date-only (YYYY-MM-DD) -> noon Central (-05:00)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T10:00:00-05:00`;
+  }
+  // YYYY-MM-DD HH:MM:SS or YYYY-MM-DDTHH:MM:SS -> normalize space to T + -05:00
+  const normalized = trimmed.replace(" ", "T");
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(normalized)) {
+    return `${normalized.length === 16 ? `${normalized}:00` : normalized}-05:00`;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
 
 const posts: Record<string, Post> = {
   "best-hotel-accounting-software": {
@@ -604,6 +626,7 @@ export const Route = createFileRoute("/blog/$slug")({
             metaTitle: data.meta_title || data.title,
             metaDescription: data.meta_description || data.summary || "",
             date: data.created_at || "2026-06-01",
+            updatedAt: data.updated_at || data.created_at || "2026-06-01",
             author: data.author || "The Innrly Team",
             summary: data.summary,
             featuredImage: data.featured_image || "",
@@ -628,6 +651,7 @@ export const Route = createFileRoute("/blog/$slug")({
           metaTitle: staticPost.metaTitle,
           metaDescription: staticPost.description || staticPost.body[0]?.slice(0, 155) || "",
           date: staticPost.date,
+          updatedAt: staticPost.updatedAt || staticPost.date,
           author: "The Innrly Team",
           body: staticPost.body,
           contentHtml: "",
@@ -711,10 +735,14 @@ export const Route = createFileRoute("/blog/$slug")({
               "@context": "https://schema.org",
               "@type": "BlogPosting",
               headline: loaderData.post.title,
-              description: loaderData.post.summary || loaderData.post.title,
-              image: loaderData.post.featured_image ? (loaderData.post.featured_image.startsWith("http") ? loaderData.post.featured_image : `https://innrly.com${loaderData.post.featured_image}`) : undefined,
-              datePublished: loaderData.post.date,
-              dateModified: loaderData.post.updated_at || loaderData.post.date,
+              description: loaderData.post.metaDescription || loaderData.post.summary || loaderData.post.title,
+              image: (() => {
+                const img = loaderData.post.featuredImage || loaderData.post.ogImage;
+                if (!img) return undefined;
+                return img.startsWith("http") ? img : `https://innrly.com${img}`;
+              })(),
+              datePublished: formatIsoWithOffset(loaderData.post.date),
+              dateModified: formatIsoWithOffset(loaderData.post.updatedAt || loaderData.post.date),
               author: {
                 "@type": "Person",
                 name: loaderData.post.author || "The Innrly Team",
@@ -816,9 +844,9 @@ const RELATED_BY_SLUG: Record<string, RelatedLink[]> = {
     { to: "/case-studies/hilton-management-company", label: "28-hotel A/P consolidation", kind: "Case study" },
   ],
   "hotel-labor-cost-percentage": [
-    { to: "/solutions/labor-workforce", label: "Labor & workforce module", kind: "Solution" },
-    { to: "/blog/mpor-explained", label: "MPOR explained", kind: "Guide" },
     { to: "/solutions/innrly-shift", label: "Innrly Shift TimeClock", kind: "Solution" },
+    { to: "/blog/mpor-explained", label: "MPOR explained", kind: "Guide" },
+    { to: "/roi-calculator", label: "Calculate labor savings ROI", kind: "Guide" },
   ],
   "innrly-vs-inn-flow": [
     { to: "/compare/innrly-vs-otelier", label: "Innrly: alternative to Otelier", kind: "Compare" },
@@ -852,7 +880,7 @@ const RELATED_BY_SLUG: Record<string, RelatedLink[]> = {
   ],
   "mpor-explained": [
     { to: "/solutions/innrly-shift", label: "Innrly Shift workforce module", kind: "Solution" },
-    { to: "/solutions/labor-workforce", label: "Labor & workforce overview", kind: "Solution" },
+    { to: "/solutions/business-intelligence", label: "Business Intelligence portfolio view", kind: "Solution" },
     { to: "/blog/hotel-labor-cost-percentage", label: "Hotel labor cost percentage", kind: "Guide" },
   ],
   "quickbooks-for-hotels-limits": [
@@ -886,9 +914,9 @@ const RELATED_BY_SLUG: Record<string, RelatedLink[]> = {
     { to: "/case-studies/midwest-portfolio", label: "12-hotel case study", kind: "Case study" },
   ],
   "labor-cost-blind-spots": [
-    { to: "/solutions/labor-workforce", label: "Labor & workforce module", kind: "Solution" },
-    { to: "/blog/mpor-explained", label: "MPOR explained", kind: "Guide" },
     { to: "/solutions/innrly-shift", label: "Innrly Shift", kind: "Solution" },
+    { to: "/blog/mpor-explained", label: "MPOR explained", kind: "Guide" },
+    { to: "/roi-calculator", label: "Calculate portfolio labor savings", kind: "Guide" },
   ],
   "innrly-joins-m3-partner-ecosystem-hotel-accounting-automation": [
     { to: "/integrations/m3", label: "Innrly + M3 integration", kind: "Solution" },
@@ -910,7 +938,7 @@ function getRelatedLinks(slug: string, post: any): RelatedLink[] {
   if (text.includes("labor") || text.includes("shift") || text.includes("overtime") || text.includes("timeclock") || text.includes("mpor") || text.includes("housekeeping")) {
     return [
       { to: "/solutions/innrly-shift", label: "Innrly Shift & TimeClock", kind: "Solution" },
-      { to: "/solutions/labor-workforce", label: "Labor & workforce overview", kind: "Solution" },
+      { to: "/blog/hotel-labor-cost-percentage", label: "Hotel labor cost benchmarks", kind: "Guide" },
       { to: "/blog/mpor-explained", label: "MPOR explained", kind: "Guide" },
     ];
   }

@@ -83,7 +83,7 @@ export function Footer() {
     facebook: "https://www.facebook.com/Innrly/",
     instagram: "https://www.instagram.com/innrly/",
     linkedin: "https://www.linkedin.com/company/innrly/",
-    twitter: "https://x.com/innrly",
+    twitter: "",
     youtube: "",
   });
 
@@ -93,11 +93,13 @@ export function Footer() {
         .then((res) => res.json())
         .then((data) => {
           if (data) {
+            const rawTwitter = data.social_twitter || "";
+            const safeTwitter = /x\.com\/innrly/i.test(rawTwitter) ? "" : rawTwitter;
             setSocials({
               facebook: data.social_facebook !== undefined ? data.social_facebook : "https://www.facebook.com/Innrly/",
               instagram: data.social_instagram !== undefined ? data.social_instagram : "https://www.instagram.com/innrly/",
               linkedin: data.social_linkedin !== undefined ? data.social_linkedin : "https://www.linkedin.com/company/innrly/",
-              twitter: data.social_twitter !== undefined ? data.social_twitter : "https://x.com/innrly",
+              twitter: safeTwitter,
               youtube: data.social_youtube || "",
             });
           }

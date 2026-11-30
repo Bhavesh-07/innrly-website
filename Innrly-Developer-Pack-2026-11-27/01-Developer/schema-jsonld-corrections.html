@@ -1,0 +1,76 @@
+<!-- Innrly JSON-LD corrections, Nov 27, 2026. Validate with https://search.google.com/test/rich-results after deploy. -->
+
+<!-- 1. HOMEPAGE (site-wide layout): Organization. The ONLY change from what is live today is sameAs:
+     REMOVE https://x.com/innrly (that handle belongs to an unrelated personal account, not Innrly).
+     ADD the verified Innrly profiles below (each returned HTTP 200 and is Innrly's listing).
+     Add more later only when the profile is live and owned by Innrly (e.g. G2, Capterra, Hotel Tech Report).
+     No telephone property. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://innrly.com/#organization",
+  "name": "Innrly",
+  "url": "https://innrly.com/",
+  "logo": {
+    "@type": "ImageObject",
+    "url": "https://innrly.com/innrly-logo.png",
+    "width": 512,
+    "height": 512
+  },
+  "description": "Hotel back-office software for owners, management companies and multi-property operators: night audit automation, OTA, bank and card reconciliation, AP automation and business intelligence. Labor scheduling is available through the Innrly Shift add-on.",
+  "email": "contact@innrly.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "4276 Hwy 51",
+    "addressLocality": "LaPlace",
+    "addressRegion": "LA",
+    "postalCode": "70068",
+    "addressCountry": "US"
+  },
+  "contactPoint": [
+    {
+      "@type": "ContactPoint",
+      "contactType": "sales",
+      "email": "sales@innrly.com",
+      "url": "https://innrly.com/contact",
+      "areaServed": "US",
+      "availableLanguage": "en"
+    }
+  ],
+  "sameAs": [
+    "https://www.linkedin.com/company/innrly",
+    "https://play.google.com/store/apps/details?id=com.mystic.innrly",
+    "https://apps.apple.com/us/app/innrly/id1575666312",
+    "https://apps.apple.com/us/app/innrly-shift-team/id6803081220"
+  ]
+}
+</script>
+
+<!-- 2. EVERY BLOG POST: BlogPosting. Today 31 posts send dateModified = datePublished = 2026-08-20T10:37:56.
+     Fill from the CMS; dateModified must change when a post is edited. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "{{post H1}}",
+  "description": "{{meta description}}",
+  "image": "{{absolute hero image URL}}",
+  "datePublished": "{{first publish date, ISO 8601 with offset, e.g. 2026-08-20T10:37:56-05:00}}",
+  "dateModified": "{{real last-edit date from the CMS}}",
+  "author": {
+    "@type": "Person",
+    "name": "{{real author name}}",
+    "url": "https://innrly.com/about"
+  },
+  "publisher": {
+    "@id": "https://innrly.com/#organization"
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "{{absolute post URL}}"
+  }
+}
+</script>
+
+<!-- Homepage WebSite and SoftwareApplication blocks and the /pricing Product block are CORRECT as live on Nov 27. Do not change them. -->

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, Sparkles, ArrowRight } from "lucide-react";
-import { openTrialModal } from "./TrialModal";
+import { openTrialModal } from "@/lib/trial-modal-events";
 import { track } from "@/lib/analytics";
 
 /**

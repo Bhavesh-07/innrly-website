@@ -1,6 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { openTrialModal } from "@/components/site/TrialModal";
+import { openTrialModal } from "@/lib/trial-modal-events";
 import { track } from "@/lib/analytics";
 
 /**

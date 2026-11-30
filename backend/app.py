@@ -3256,18 +3256,27 @@ async def get_sitemap_entries():
 @app.get("/api/robots-txt")
 @app.get("/api/robots-txt/")
 async def get_robots_txt():
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    default_robots = "User-agent: *\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n"
     try:
-        cursor.execute("SELECT setting_value FROM site_settings WHERE setting_key = 'robots_txt'")
-        row = cursor.fetchone()
-        content = row["setting_value"] if row else "User-agent: *\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n"
-        return {"content": content}
+        p_robots = Path(__file__).parent.parent / "frontend" / "public" / "robots.txt"
+        if p_robots.exists():
+            default_robots = p_robots.read_text(encoding="utf-8")
     except Exception:
-        return {"content": "User-agent: *\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n"}
-    finally:
-        cursor.close()
-        connection.close()
+        pass
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT setting_value FROM site_settings WHERE setting_key = 'robots_txt'")
+            row = cursor.fetchone()
+            content = row["setting_value"] if (row and row.get("setting_value") and row["setting_value"].strip()) else default_robots
+            return {"content": content}
+        finally:
+            cursor.close()
+            connection.close()
+    except Exception:
+        return {"content": default_robots}
 
 @app.post("/robots-txt")
 @app.post("/robots-txt/")

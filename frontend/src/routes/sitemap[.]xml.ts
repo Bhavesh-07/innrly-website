@@ -12,70 +12,75 @@ export const Route = createFileRoute("/sitemap.xml")({
     handlers: {
       GET: async () => {
         const base = (process.env.SITE_URL || "https://innrly.com").replace(/\/+$/, "");
-        const legalDate = "2026-11-24";
+        const coreDate = "2026-11-27";
+        const solutionDate = "2026-11-24";
+        const integrationDate = "2026-10-20";
+        const industryDate = "2026-10-15";
+        const caseStudyDate = "2026-09-10";
+        const legalDate = "2026-06-15";
 
         // Default static marketing entries (blogs are dynamically loaded from DB)
         const defaultEntries: SitemapEntry[] = [
           // Core Marketing Pages
-          { path: "/", changefreq: "weekly", priority: "1.0", lastmod: legalDate },
-          { path: "/features", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/pricing", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/contact", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/onboarding", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/about", changefreq: "monthly", priority: "0.7", lastmod: legalDate },
-          { path: "/security", changefreq: "monthly", priority: "0.7", lastmod: legalDate },
-          { path: "/developers", changefreq: "monthly", priority: "0.6", lastmod: legalDate },
-          { path: "/roi-calculator", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/hotel-back-office-automation", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/case-studies", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/blog", changefreq: "weekly", priority: "0.8", lastmod: legalDate },
+          { path: "/", changefreq: "weekly", priority: "1.0", lastmod: coreDate },
+          { path: "/features", changefreq: "monthly", priority: "0.9", lastmod: solutionDate },
+          { path: "/pricing", changefreq: "monthly", priority: "0.9", lastmod: coreDate },
+          { path: "/contact", changefreq: "monthly", priority: "0.9", lastmod: coreDate },
+          { path: "/onboarding", changefreq: "monthly", priority: "0.9", lastmod: solutionDate },
+          { path: "/about", changefreq: "monthly", priority: "0.7", lastmod: caseStudyDate },
+          { path: "/security", changefreq: "monthly", priority: "0.7", lastmod: caseStudyDate },
+          { path: "/developers", changefreq: "monthly", priority: "0.6", lastmod: integrationDate },
+          { path: "/roi-calculator", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/hotel-back-office-automation", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/case-studies", changefreq: "monthly", priority: "0.8", lastmod: caseStudyDate },
+          { path: "/blog", changefreq: "weekly", priority: "0.8", lastmod: coreDate },
 
           // Comparison Pages
-          { path: "/compare", changefreq: "monthly", priority: "0.7", lastmod: legalDate },
-          { path: "/compare/innrly-vs-otelier", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/compare/innrly-vs-nimble", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/compare/innrly-vs-aptech", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/compare/innrly-vs-profitsage", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/compare/innrly-vs-actabl", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/compare/innrly-vs-hotel-effectiveness", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
+          { path: "/compare", changefreq: "monthly", priority: "0.7", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-otelier", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-nimble", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-aptech", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-profitsage", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-actabl", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/compare/innrly-vs-hotel-effectiveness", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
 
           // Solutions
-          { path: "/solutions/document-vault", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/solutions/expense-entries", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/solutions/business-intelligence", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/solutions/financial-control", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/solutions/operations-automation", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/solutions/innrly-pay", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/solutions/innrly-shift", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/solutions/reconciliation", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
+          { path: "/solutions/document-vault", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/solutions/expense-entries", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
+          { path: "/solutions/business-intelligence", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/solutions/financial-control", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/solutions/operations-automation", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/solutions/innrly-pay", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/solutions/innrly-shift", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/solutions/reconciliation", changefreq: "monthly", priority: "0.9", lastmod: solutionDate },
 
           // Services
-          { path: "/services/accountability-pack", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
+          { path: "/services/accountability-pack", changefreq: "monthly", priority: "0.8", lastmod: solutionDate },
 
           // Integrations
-          { path: "/integrations", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/integrations/m3", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/integrations/quickbooks", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/integrations/sage-intacct", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/integrations/inn-flow", changefreq: "monthly", priority: "0.9", lastmod: legalDate },
-          { path: "/integrations/opera", changefreq: "monthly", priority: "0.85", lastmod: legalDate },
-          { path: "/integrations/cloudbeds", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/integrations/mews", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
+          { path: "/integrations", changefreq: "monthly", priority: "0.85", lastmod: solutionDate },
+          { path: "/integrations/m3", changefreq: "monthly", priority: "0.9", lastmod: integrationDate },
+          { path: "/integrations/quickbooks", changefreq: "monthly", priority: "0.9", lastmod: integrationDate },
+          { path: "/integrations/sage-intacct", changefreq: "monthly", priority: "0.8", lastmod: integrationDate },
+          { path: "/integrations/inn-flow", changefreq: "monthly", priority: "0.9", lastmod: integrationDate },
+          { path: "/integrations/opera", changefreq: "monthly", priority: "0.85", lastmod: integrationDate },
+          { path: "/integrations/cloudbeds", changefreq: "monthly", priority: "0.8", lastmod: integrationDate },
+          { path: "/integrations/mews", changefreq: "monthly", priority: "0.8", lastmod: integrationDate },
 
           // Industries
-          { path: "/industries/select-service", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/industries/full-service", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
-          { path: "/industries/extended-stay", changefreq: "monthly", priority: "0.8", lastmod: legalDate },
+          { path: "/industries/select-service", changefreq: "monthly", priority: "0.8", lastmod: industryDate },
+          { path: "/industries/full-service", changefreq: "monthly", priority: "0.8", lastmod: industryDate },
+          { path: "/industries/extended-stay", changefreq: "monthly", priority: "0.8", lastmod: industryDate },
 
           // Case Studies
-          { path: "/case-studies/midwest-portfolio", changefreq: "yearly", priority: "0.75", lastmod: legalDate },
-          { path: "/case-studies/urban-full-service", changefreq: "yearly", priority: "0.75", lastmod: legalDate },
-          { path: "/case-studies/hilton-management-company", changefreq: "yearly", priority: "0.75", lastmod: legalDate },
-          { path: "/case-studies/extended-stay-portfolio", changefreq: "yearly", priority: "0.75", lastmod: legalDate },
-          { path: "/case-studies/boutique-group", changefreq: "yearly", priority: "0.75", lastmod: legalDate },
+          { path: "/case-studies/midwest-portfolio", changefreq: "yearly", priority: "0.75", lastmod: caseStudyDate },
+          { path: "/case-studies/urban-full-service", changefreq: "yearly", priority: "0.75", lastmod: caseStudyDate },
+          { path: "/case-studies/hilton-management-company", changefreq: "yearly", priority: "0.75", lastmod: caseStudyDate },
+          { path: "/case-studies/extended-stay-portfolio", changefreq: "yearly", priority: "0.75", lastmod: caseStudyDate },
+          { path: "/case-studies/boutique-group", changefreq: "yearly", priority: "0.75", lastmod: caseStudyDate },
 
           // Glossary
-          { path: "/glossary", changefreq: "monthly", priority: "0.7", lastmod: legalDate },
+          { path: "/glossary", changefreq: "monthly", priority: "0.7", lastmod: industryDate },
 
           // Legal
           { path: "/legal/privacy", changefreq: "yearly", priority: "0.3", lastmod: legalDate },
@@ -108,7 +113,7 @@ export const Route = createFileRoute("/sitemap.xml")({
                 path: entry.path,
                 changefreq: (dbRow && dbRow.changefreq) || entry.changefreq,
                 priority: (dbRow && dbRow.priority) || entry.priority,
-                lastmod: entry.lastmod || legalDate
+                lastmod: (dbRow && dbRow.updated_at) ? String(dbRow.updated_at).slice(0, 10) : (entry.lastmod || legalDate)
               });
             });
 

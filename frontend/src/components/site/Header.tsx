@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { openTrialModal } from "@/components/site/TrialModal";
+import { openTrialModal } from "@/lib/trial-modal-events";
 import { Wordmark } from "@/components/site/Wordmark";
 
 const primaryNav = [

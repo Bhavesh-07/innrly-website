@@ -1,5 +1,5 @@
 # robots.txt for https://innrly.com
-# Final, November 24, 2026. Policy: the public marketing site is open to search engines
+# Final, re-issued November 27, 2026 (still not deployed as of Nov 27). Policy: the public marketing site is open to search engines
 # and AI assistants so Innrly can be found and cited. Private areas stay blocked.
 
 User-agent: *

@@ -124,6 +124,16 @@ const server = http.createServer(async (req, res) => {
 
     // Handle /robots.txt dynamically from database
     if (pathname === '/robots.txt') {
+      let fallbackRobots = '';
+      try {
+        const staticRobotsPath = path.join(__dirname, 'public', 'robots.txt');
+        if (fs.existsSync(staticRobotsPath)) {
+          fallbackRobots = fs.readFileSync(staticRobotsPath, 'utf-8');
+        }
+      } catch (e) {}
+      if (!fallbackRobots) {
+        fallbackRobots = `User-agent: *\nAllow: /\nDisallow: /control-hub\nDisallow: /control-hub/\nDisallow: /api/admin/\n\nUser-agent: GPTBot\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n`;
+      }
       try {
         const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8005';
         const response = await fetch(`${BACKEND_URL}/api/robots-txt`);
@@ -133,11 +143,10 @@ const server = http.createServer(async (req, res) => {
             'Content-Type': 'text/plain; charset=utf-8',
             'Cache-Control': 'public, max-age=3600'
           });
-          res.end(data.content || `User-agent: *\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n`);
+          res.end((data.content && data.content.trim()) ? data.content : fallbackRobots);
           return;
         }
       } catch (e) {}
-      const fallbackRobots = `User-agent: *\nAllow: /\n\nSitemap: https://innrly.com/sitemap.xml\n`;
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
       res.end(fallbackRobots);
       return;
@@ -145,12 +154,21 @@ const server = http.createServer(async (req, res) => {
 
     // Handle /llms.txt and /llms-full.txt dynamically from database
     if (pathname === '/llms.txt' || pathname === '/llms-full.txt') {
+      const fileName = pathname === '/llms.txt' ? 'llms.txt' : 'llms-full.txt';
+      let fallbackContent = '';
+      try {
+        const staticPath = path.join(__dirname, 'public', fileName);
+        if (fs.existsSync(staticPath)) {
+          fallbackContent = fs.readFileSync(staticPath, 'utf-8');
+        }
+      } catch (e) {}
       try {
         const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8005';
         const response = await fetch(`${BACKEND_URL}/api/llms-txt`);
         if (response.ok) {
           const data = await response.json();
-          const content = pathname === '/llms.txt' ? data.llms_txt : (data.llms_full_txt || data.llms_txt);
+          const dbContent = pathname === '/llms.txt' ? data.llms_txt : (data.llms_full_txt || data.llms_txt);
+          const content = (dbContent && dbContent.trim().length > 100) ? dbContent : fallbackContent;
           if (content) {
             res.writeHead(200, {
               'Content-Type': 'text/plain; charset=utf-8',
@@ -161,6 +179,11 @@ const server = http.createServer(async (req, res) => {
           }
         }
       } catch (e) {}
+      if (fallbackContent) {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+        res.end(fallbackContent);
+        return;
+      }
     }
 
     // Handle /rss.xml

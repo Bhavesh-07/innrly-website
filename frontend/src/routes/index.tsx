@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -9,8 +9,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HeroNightAudit } from "@/components/site/HeroNightAudit";
 import { NightToMorningScene } from "@/components/site/NightToMorningScene";
+
+const HeroNightAudit = lazy(() =>
+  import("@/components/site/HeroNightAudit").then((m) => ({ default: m.HeroNightAudit }))
+);
 import { AuroraReveal } from "@/components/site/AuroraReveal";
 import { ProductOrb, type OrbVariant } from "@/components/site/ProductOrb";
 import { Section, SectionHeading, Eyebrow, CtaBand } from "@/components/site/Section";
@@ -314,6 +317,16 @@ function HomePage() {
     }
   ];
 
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   return (
     <div className="bg-background">
       {/* HERO */}
@@ -359,9 +372,13 @@ function HomePage() {
         </div>
       </section>
 
-      {/* NIGHT AUDIT ANIMATION — full-width visual band below hero (desktop only; too dense for mobile) */}
+      {/* NIGHT AUDIT ANIMATION — full-width visual band below hero (desktop only; lazy-loaded so mobile skips it) */}
       <section className="relative hidden h-[clamp(820px,72vh,820px)] overflow-hidden border-y border-border/40 bg-hero sm:block">
-        <HeroNightAudit />
+        {isDesktop && (
+          <Suspense fallback={null}>
+            <HeroNightAudit />
+          </Suspense>
+        )}
       </section>
 
       {/* MOBILE STATIC SUBSTITUTE — clean, no overlapping cards */}

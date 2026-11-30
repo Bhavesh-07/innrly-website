@@ -1,0 +1,10 @@
+when,url,status_nov27,target,notes
+done (verified 301 Nov 27),https://innrly.com/privacy,301,https://innrly.com/legal/privacy,Live. App Store privacy link can now be updated to the final URL.
+done (verified 301 Nov 27),https://innrly.com/terms,301,https://innrly.com/legal/terms,Live.
+done (verified 301 Nov 27),https://innrly.com/login,301,https://app.innrly.com/,Live (Vimal decision Nov 24).
+done (verified 301 Nov 27),https://innrly.com/feed,301,https://innrly.com/rss.xml,Live; /rss.xml is 200 application/rss+xml.
+fix links now,https://innrly.com/blog/ota-reconciliation,404 (linked from /blog/exception-based-hotel-back-office-automation),https://innrly.com/blog/ota-reconciliation-guide,Fix the link (D1). Optional 301 too.
+fix links now,https://innrly.com/blog/Select-Service%20Hotels,404 (linked from /blog/select-service-revenue-protection),https://innrly.com/industries/select-service,Fix the link (D1).
+"keep, fix links",https://innrly.com/solutions/labor-workforce,301,https://innrly.com/solutions/innrly-shift,Keep the 301; change internal links (D14).
+"keep, fix links",https://innrly.com/compare/innrly-vs-inn-flow,301,https://innrly.com/integrations/inn-flow,N2: point links to /blog/innrly-vs-inn-flow; redirect decision waits for GSC.
+after GSC data,(overlapping posts),—,—,Merges and redirects of overlapping posts wait for Google Search Console data (Vimal decision).

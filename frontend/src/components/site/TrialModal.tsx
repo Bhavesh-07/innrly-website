@@ -382,8 +382,4 @@ function Field({
 }
 
 /** Helper for any CTA button to open the trial modal. */
-export function openTrialModal() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("innrly:open-trial"));
-  }
-}
+export { openTrialModal } from "@/lib/trial-modal-events";
