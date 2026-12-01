@@ -31,6 +31,7 @@ Thumbs.db
 # Deployment Guides
 PORT_8005_UPDATE_GUIDE.md
 
-# Runtime logs
+# Runtime logs & Control Hub runtime uploads
 backend/logs/
+backend/uploads/
 scratch/
