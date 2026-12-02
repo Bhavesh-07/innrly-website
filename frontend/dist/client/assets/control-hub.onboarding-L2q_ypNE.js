@@ -1,1 +1,0 @@
-import{k as e}from"./vendor-radix-CmWJKan7.js";import{S as t}from"./index-18OHkaCZ.js";var n=e();function r(){return(0,n.jsx)(t,{activeTab:`onboarding`})}export{r as component};

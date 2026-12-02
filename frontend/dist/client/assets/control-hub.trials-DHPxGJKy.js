@@ -1,0 +1,1 @@
+import{k as e}from"./vendor-radix-CmWJKan7.js";import{S as t}from"./index-Cy2imskx.js";var n=e();function r(){return(0,n.jsx)(t,{activeTab:`trials`})}export{r as component};
