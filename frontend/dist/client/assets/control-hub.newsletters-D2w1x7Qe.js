@@ -1,1 +1,0 @@
-import{k as e}from"./vendor-radix-CmWJKan7.js";import{S as t}from"./index-BOcukKlD.js";var n=e();function r(){return(0,n.jsx)(t,{activeTab:`newsletters`})}export{r as component};

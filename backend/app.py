@@ -1,5 +1,6 @@
 import os
 import time
+import html
 import shutil
 import smtplib
 import hashlib
@@ -26,6 +27,7 @@ if env_file.exists():
 
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.image import MIMEImage
 from datetime import datetime, timedelta
 from typing import Optional, List, Union, Tuple
 from fastapi import FastAPI, HTTPException, Request, Response, Depends, File, UploadFile, BackgroundTasks
@@ -877,6 +879,45 @@ def get_smtp_config() -> dict:
         print(f"[SMTP Config] Warning: DB lookup failed ({e}), using environment/default config.")
     return config
 
+EMAIL_LOGO_CID = "innrly-logo"
+_BACKEND_DIR = Path(__file__).resolve().parent
+EMAIL_LOGO_CANDIDATES = [
+    _BACKEND_DIR / "assets" / "innrly-logo.png",
+    _BACKEND_DIR.parent / "frontend" / "public" / "innrly-logo.png",
+    _BACKEND_DIR.parent / "frontend" / "public" / "uploads" / "innrly-logo.png",
+    _BACKEND_DIR.parent / "frontend" / "dist" / "client" / "innrly-logo.png",
+]
+
+
+def _resolve_email_logo_path() -> Optional[Path]:
+    for candidate in EMAIL_LOGO_CANDIDATES:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _build_email_message(from_email: str, to_header: str, subject: str, html_content: str) -> MIMEMultipart:
+    logo_path = _resolve_email_logo_path()
+    use_inline_logo = f"cid:{EMAIL_LOGO_CID}" in html_content and logo_path is not None
+    if use_inline_logo:
+        root = MIMEMultipart("related")
+        alt = MIMEMultipart("alternative")
+        alt.attach(MIMEText(html_content, "html"))
+        root.attach(alt)
+        logo_img = MIMEImage(logo_path.read_bytes(), _subtype="png")
+        logo_img.add_header("Content-ID", f"<{EMAIL_LOGO_CID}>")
+        logo_img.add_header("Content-Disposition", "inline", filename="innrly-logo.png")
+        root.attach(logo_img)
+    else:
+        root = MIMEMultipart("alternative")
+        root.attach(MIMEText(html_content, "html"))
+
+    root["Subject"] = subject
+    root["From"] = from_email
+    root["To"] = to_header
+    return root
+
+
 def send_email_safe(to_email: Union[str, List[str]], subject: str, html_content: str) -> tuple[bool, Optional[str]]:
     smtp_cfg = get_smtp_config()
     host = smtp_cfg["host"]
@@ -896,11 +937,7 @@ def send_email_safe(to_email: Union[str, List[str]], subject: str, html_content:
         return False, "No recipient email provided"
         
     try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = from_email
-        msg["To"] = to_header
-        msg.attach(MIMEText(html_content, "html"))
+        msg = _build_email_message(from_email, to_header, subject, html_content)
         
         with smtplib.SMTP(host, port, timeout=15) as server:
             if user and password:
@@ -916,114 +953,351 @@ def send_email_safe(to_email: Union[str, List[str]], subject: str, html_content:
         print(f"Warning: Failed to send email to {to_header}: {err_msg}")
         return False, err_msg
 
-def get_email_template(title: str, content: str) -> str:
+# Standardized Email Color Palette & Template Helpers
+EMAIL_COLORS = {
+    "bg_page": "#F8FAFC",
+    "bg_card": "#FFFFFF",
+    "bg_header": "#0F172A",
+    "bg_subtle": "#F8FAFC",
+    "bg_subhead": "#F1F5F9",
+    "bg_badge": "#EEF2FF",
+    "border": "#E2E8F0",
+    "divider": "#F1F5F9",
+    "accent": "#4F46E5",
+    "accent_text": "#4338CA",
+    "text_primary": "#0F172A",
+    "text_body": "#334155",
+    "text_label": "#475569",
+    "text_muted": "#64748B",
+    "text_on_dark": "#FFFFFF",
+    "text_on_dark_muted": "#94A3B8",
+}
+
+def get_email_template(
+    title: str,
+    content: str,
+    preheader: str = "",
+    category: str = "Innrly Notification",
+) -> str:
     current_year = datetime.utcnow().year
+    safe_title = html.escape(str(title or "Innrly"), quote=True)
+    safe_category = html.escape(str(category or "Innrly Notification"), quote=True)
+    safe_preheader = html.escape(str(preheader or ""), quote=True)
+    c = EMAIL_COLORS
+
+    preheader_html = (
+        f'<div style="display:none;font-size:1px;color:{c["bg_page"]};line-height:1px;'
+        f'max-height:0px;max-width:0px;opacity:0;overflow:hidden;">{safe_preheader}</div>'
+        if safe_preheader
+        else ""
+    )
+
+    logo_path = _resolve_email_logo_path()
+    header_brand_html = (
+        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">'
+        f'<tr><td align="center" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border-radius:10px;padding:10px 18px;">'
+        f'<img src="cid:{EMAIL_LOGO_CID}" alt="Innrly" width="118" height="63" '
+        f'style="display:block;margin:0 auto;border:0;outline:none;text-decoration:none;'
+        f'width:118px;height:63px;color:{c["text_primary"]};font-size:22px;font-weight:800;letter-spacing:0.04em;" />'
+        f'</td></tr></table>'
+        if logo_path is not None
+        else f'<div style="color:{c["text_on_dark"]};font-size:24px;font-weight:800;letter-spacing:0.04em;line-height:1.2;">Innrly</div>'
+    )
+
     return f"""<!DOCTYPE html>
-<html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
     <meta charset="utf-8">
-    <title>{title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="x-apple-disable-message-reformatting">
+    <title>{safe_title}</title>
     <style>
+        body, table, td, a {{
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+        }}
+        table, td {{
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
+        }}
         body {{
+            margin: 0 !important;
+            padding: 0 !important;
+            background-color: {c["bg_page"]};
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f8fafc;
-            margin: 0;
-            padding: 0;
-            -webkit-font-smoothing: antialiased;
+            color: {c["text_body"]};
         }}
-        .container {{
-            max-width: 600px;
-            margin: 40px auto;
-            background-color: #ffffff;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
-            border: 1px solid #e2e8f0;
-        }}
-        .header {{
-            background-color: #0f172a;
-            padding: 32px;
-            text-align: center;
-        }}
-        .content {{
-            padding: 40px;
-            color: #334155;
-            line-height: 1.6;
-        }}
-        .content h1 {{
-            color: #0f172a;
-            font-size: 24px;
-            font-weight: 700;
-            margin-top: 0;
-            margin-bottom: 16px;
-        }}
-        .content p {{
-            margin-top: 0;
-            margin-bottom: 24px;
-            font-size: 16px;
-        }}
-        .details-table {{
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 24px;
-        }}
-        .details-table th, .details-table td {{
-            padding: 12px 16px;
-            text-align: left;
-            border-bottom: 1px solid #f1f5f9;
-            font-size: 14px;
-        }}
-        .details-table th {{
-            background-color: #f8fafc;
-            color: #475569;
-            font-weight: 600;
-            width: 35%;
-        }}
-        .details-table td {{
-            color: #0f172a;
-        }}
-        .button {{
-            display: inline-block;
-            background-color: #4f46e5;
-            color: #ffffff !important;
-            padding: 12px 24px;
-            font-weight: 600;
-            text-decoration: none;
-            border-radius: 8px;
-            font-size: 16px;
-            text-align: center;
-            margin-top: 16px;
-        }}
-        .footer {{
-            background-color: #f8fafc;
-            padding: 24px 40px;
-            text-align: center;
-            font-size: 12px;
-            color: #64748b;
-            border-top: 1px solid #e2e8f0;
-        }}
-        .footer a {{
-            color: #4f46e5;
-            text-decoration: none;
+        @media only screen and (max-width: 620px) {{
+            .email-container {{
+                width: 100% !important;
+            }}
+            .email-padding {{
+                padding: 24px 20px !important;
+            }}
+            .email-footer-padding {{
+                padding: 20px !important;
+            }}
+            .details-th {{
+                width: 40% !important;
+            }}
         }}
     </style>
 </head>
-<body>
-    <div class="container">
-        <div class="header">
-            <span style="color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.05em;">Innrly</span>
-        </div>
-        <div class="content">
-            {content}
-        </div>
-        <div class="footer">
-            &copy; {current_year} Innrly LLC. All rights reserved.<br>
-            4276 Hwy 51, LaPlace, LA 70068<br>
-            If you have any questions, email us at <a href="mailto:support@innrly.com">support@innrly.com</a>.
-        </div>
-    </div>
+<body style="margin:0;padding:0;background-color:{c["bg_page"]};font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:{c["text_body"]};-webkit-font-smoothing:antialiased;">
+    {preheader_html}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:{c["bg_page"]};margin:0;padding:0;width:100%;">
+        <tr>
+            <td align="center" style="padding:32px 16px;">
+                <!--[if mso]>
+                <table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" width="600">
+                <tr>
+                <td>
+                <![endif]-->
+                <table role="presentation" class="email-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:{c["bg_card"]};border:1px solid {c["border"]};border-radius:12px;overflow:hidden;border-collapse:separate;">
+                    <tr>
+                        <td style="background-color:{c["accent"]};height:4px;font-size:0;line-height:0;">&nbsp;</td>
+                    </tr>
+                    <tr>
+                        <td align="center" style="background-color:{c["bg_header"]};padding:28px 32px;">
+                            {header_brand_html}
+                            <div style="color:{c["text_on_dark_muted"]};font-size:12px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;margin-top:8px;">{safe_category}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="email-padding" style="padding:36px 40px;color:{c["text_body"]};font-size:15px;line-height:1.6;">
+                            {content}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="email-footer-padding" align="center" style="background-color:{c["bg_subtle"]};padding:24px 40px;border-top:1px solid {c["border"]};font-size:12px;line-height:1.6;color:{c["text_muted"]};">
+                            &copy; {current_year} Innrly LLC. All rights reserved.<br>
+                            4276 Hwy 51, LaPlace, LA 70068<br>
+                            Questions? Contact us at <a href="mailto:support@innrly.com" style="color:{c["accent"]};text-decoration:none;font-weight:600;">support@innrly.com</a>.
+                        </td>
+                    </tr>
+                </table>
+                <!--[if mso]>
+                </td>
+                </tr>
+                </table>
+                <![endif]-->
+            </td>
+        </tr>
+    </table>
 </body>
 </html>"""
+
+
+def _get_field(obj, key: str, default=None):
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        val = obj.get(key, default)
+    else:
+        val = getattr(obj, key, default)
+    return default if val is None else val
+
+
+def _esc(value, fallback: str = "N/A") -> str:
+    if value is None:
+        return fallback
+    text = str(value).strip()
+    return html.escape(text, quote=True) if text else fallback
+
+
+def _format_address(address: str, city: str, state: str, zip_code: str) -> str:
+    state_zip = " ".join(part for part in [state.strip(), zip_code.strip()] if part)
+    parts = [part for part in [address.strip(), city.strip(), state_zip] if part]
+    return _esc(", ".join(parts)) if parts else "N/A"
+
+
+def _format_mailto(email_val) -> str:
+    text = str(email_val or "").strip()
+    if not text:
+        return "N/A"
+    safe = html.escape(text, quote=True)
+    return f'<a href="mailto:{safe}" style="color:{EMAIL_COLORS["accent"]};text-decoration:none;">{safe}</a>'
+
+
+def _format_tel(phone_val) -> str:
+    text = str(phone_val or "").strip()
+    if not text:
+        return "N/A"
+    safe_display = html.escape(text, quote=True)
+    tel_digits = re.sub(r"[^+\d]", "", text)
+    if not tel_digits:
+        return safe_display
+    return f'<a href="tel:{tel_digits}" style="color:{EMAIL_COLORS["accent"]};text-decoration:none;">{safe_display}</a>'
+
+
+def _format_pms(pms_val, pms_other_val) -> str:
+    pms_str = str(pms_val or "").strip()
+    other_str = str(pms_other_val or "").strip()
+    if pms_str.lower() == "other" and other_str:
+        return _esc(f"{pms_str} - {other_str}")
+    return _esc(pms_str or other_str)
+
+
+def _heading_html(text: str) -> str:
+    return (
+        f'<h1 style="color:{EMAIL_COLORS["text_primary"]};font-size:22px;font-weight:700;'
+        f'line-height:1.3;margin:0 0 16px 0;">{html.escape(text, quote=True)}</h1>'
+    )
+
+
+def _para_html(inner_html: str, margin_bottom: int = 16) -> str:
+    return (
+        f'<p style="color:{EMAIL_COLORS["text_body"]};font-size:15px;line-height:1.6;'
+        f'margin:0 0 {margin_bottom}px 0;">{inner_html}</p>'
+    )
+
+
+def _cta_button_html(label: str, url: str) -> str:
+    safe_label = html.escape(label, quote=True)
+    safe_url = html.escape(url, quote=True)
+    c = EMAIL_COLORS
+    return f"""<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+    <tr>
+        <td align="center" bgcolor="{c["accent"]}" style="background-color:{c["accent"]};border-radius:8px;">
+            <a href="{safe_url}" target="_blank" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">{safe_label}</a>
+        </td>
+    </tr>
+</table>"""
+
+
+def _build_details_table_html(
+    rows: List[Tuple[str, str]],
+    section_title: Optional[str] = None,
+    sub_header: Optional[str] = None,
+) -> str:
+    c = EMAIL_COLORS
+    heading_html = (
+        f'<h2 style="color:{c["text_primary"]};font-size:16px;font-weight:700;'
+        f'margin:24px 0 10px 0;">{html.escape(section_title, quote=True)}</h2>'
+        if section_title
+        else ""
+    )
+
+    tr_items = []
+    if sub_header:
+        tr_items.append(
+            f'<tr><th colspan="2" align="left" style="padding:10px 14px;background-color:{c["bg_subhead"]};'
+            f'color:{c["text_primary"]};font-size:13px;font-weight:700;text-align:left;'
+            f'border-bottom:1px solid {c["border"]};">{html.escape(sub_header, quote=True)}</th></tr>'
+        )
+
+    total = len(rows)
+    for idx, (label, val_html) in enumerate(rows):
+        border_style = "" if idx == total - 1 else f"border-bottom:1px solid {c['divider']};"
+        tr_items.append(
+            f'<tr>'
+            f'<th class="details-th" align="left" valign="top" style="width:36%;padding:11px 14px;'
+            f'background-color:{c["bg_subtle"]};color:{c["text_label"]};font-size:13px;font-weight:600;'
+            f'text-align:left;{border_style}">{html.escape(label, quote=True)}</th>'
+            f'<td align="left" valign="top" style="padding:11px 14px;background-color:{c["bg_card"]};'
+            f'color:{c["text_primary"]};font-size:14px;line-height:1.5;{border_style}">{val_html}</td>'
+            f'</tr>'
+        )
+
+    return (
+        f'{heading_html}'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'style="width:100%;border-collapse:separate;border-spacing:0;border:1px solid {c["border"]};'
+        f'border-radius:8px;overflow:hidden;margin:0 0 20px 0;">'
+        f'{"".join(tr_items)}'
+        f'</table>'
+    )
+
+
+def _build_onboarding_sections_html(
+    company_obj,
+    users_list,
+    properties_list,
+    agree_val=True,
+    include_decision_maker: bool = False,
+) -> str:
+    c = EMAIL_COLORS
+    c_name = _esc(_get_field(company_obj, "companyName"))
+    c_auth = _esc(_get_field(company_obj, "authorizedPerson"), "there")
+    c_email = str(_get_field(company_obj, "email", "") or "").strip()
+    c_mobile = str(_get_field(company_obj, "mobile", "") or "").strip()
+    c_work = str(_get_field(company_obj, "work", "") or "").strip()
+    c_address = _format_address(
+        str(_get_field(company_obj, "address", "") or ""),
+        str(_get_field(company_obj, "city", "") or ""),
+        str(_get_field(company_obj, "state", "") or ""),
+        str(_get_field(company_obj, "zip", "") or ""),
+    )
+    c_decision_maker = str(_get_field(company_obj, "decisionMaker", "") or "").strip()
+
+    account_rows: List[Tuple[str, str]] = [
+        ("Company Name", c_name),
+        ("Authorized Person", c_auth),
+    ]
+    if include_decision_maker and c_decision_maker:
+        dl = c_decision_maker.lower()
+        decision_label = "Yes" if dl == "yes" else ("No" if dl == "no" else _esc(c_decision_maker))
+        account_rows.append(("Decision Maker", decision_label))
+    account_rows.extend([
+        ("Corporate Address", c_address),
+        ("Mobile", _format_tel(c_mobile)),
+        ("Work", _format_tel(c_work)),
+        ("Email", _format_mailto(c_email)),
+    ])
+    account_html = _build_details_table_html(account_rows, section_title="Account Information")
+
+    user_rows: List[Tuple[str, str]] = []
+    for idx, u in enumerate(users_list or [], start=1):
+        u_name = _esc(_get_field(u, "name"))
+        u_email = _format_mailto(_get_field(u, "email", ""))
+        u_phone = _format_tel(_get_field(u, "phone", ""))
+        user_rows.append((f"User {idx}", f"{u_name}<br>{u_email}<br>{u_phone}"))
+    if not user_rows:
+        user_rows.append(("Users", "No users provided."))
+    users_html = _build_details_table_html(user_rows, section_title="User Information")
+
+    property_blocks = []
+    for idx, p in enumerate(properties_list or [], start=1):
+        p_rooms_raw = _get_field(p, "rooms")
+        p_rooms = _esc(p_rooms_raw) if p_rooms_raw not in (None, "") else "N/A"
+        prop_rows = [
+            ("Property Name", _esc(_get_field(p, "propertyName"))),
+            ("Property Code", _esc(_get_field(p, "propertyCode"))),
+            ("Property Address", _esc(_get_field(p, "address"))),
+            ("Manager", _esc(_get_field(p, "managerName"))),
+            ("Manager Email", _format_mailto(_get_field(p, "managerEmail", ""))),
+            ("Manager Mobile", _format_tel(_get_field(p, "managerMobile", ""))),
+            ("Total Rooms", p_rooms),
+            ("PMS", _format_pms(_get_field(p, "pms"), _get_field(p, "pmsOther"))),
+            ("Brand", _esc(_get_field(p, "brand"))),
+            ("Point of Contact", _esc(_get_field(p, "contactPerson"))),
+        ]
+        property_blocks.append(
+            _build_details_table_html(
+                prop_rows,
+                section_title="Property Information" if idx == 1 else None,
+                sub_header=f"Property {idx}",
+            )
+        )
+    if not property_blocks:
+        property_blocks.append(
+            _build_details_table_html([("Properties", "No properties provided.")], section_title="Property Information")
+        )
+    properties_html = "\n".join(property_blocks)
+
+    confirmation_text = "Agree" if agree_val is not False else "Not Agreed"
+    agreement_html = (
+        f'<div style="margin:20px 0 0 0;padding:14px 16px;border:1px solid {c["border"]};'
+        f'border-radius:8px;background-color:{c["bg_subtle"]};color:{c["text_muted"]};font-size:13px;line-height:1.5;">'
+        f'By submitting this application, you acknowledge and agree to the '
+        f'<a href="https://innrly.com/legal/terms" style="color:{c["accent"]};text-decoration:none;">Terms and Conditions</a> and '
+        f'<a href="https://innrly.com/legal/privacy" style="color:{c["accent"]};text-decoration:none;">Privacy Policy</a>. '
+        f'Confirmation: <strong style="color:{c["text_primary"]};">{confirmation_text}</strong>'
+        f'</div>'
+    )
+
+    return f"{account_html}\n{users_html}\n{properties_html}\n{agreement_html}"
 
 
 def trigger_lead_emails(payload) -> tuple[bool, Optional[str]]:
@@ -1036,142 +1310,169 @@ def trigger_lead_emails(payload) -> tuple[bool, Optional[str]]:
     submitter_email = None
     submitter_subject = ""
     submitter_body = ""
-    
-    kind = getattr(payload, "kind", None) or (payload.get("kind") if isinstance(payload, dict) else None)
-    source = getattr(payload, "source", None) or (payload.get("source") if isinstance(payload, dict) else None)
-    email = getattr(payload, "email", None) or (payload.get("email") if isinstance(payload, dict) else None)
-    work_email = getattr(payload, "work_email", None) or (payload.get("work_email") if isinstance(payload, dict) else None)
-    workEmail = getattr(payload, "workEmail", None) or (payload.get("workEmail") if isinstance(payload, dict) else None)
-    contactEmail = getattr(payload, "contactEmail", None) or (payload.get("contactEmail") if isinstance(payload, dict) else None)
-    subSource = getattr(payload, "subSource", None) or (payload.get("subSource") if isinstance(payload, dict) else None)
-    name = getattr(payload, "name", None) or (payload.get("name") if isinstance(payload, dict) else None)
-    company = getattr(payload, "company", None) or (payload.get("company") if isinstance(payload, dict) else None)
-    phone = getattr(payload, "phone", None) or (payload.get("phone") if isinstance(payload, dict) else None)
-    properties = getattr(payload, "properties", None) or (payload.get("properties") if isinstance(payload, dict) else None)
-    message = getattr(payload, "message", None) or (payload.get("message") if isinstance(payload, dict) else None)
-    role = getattr(payload, "role", None) or (payload.get("role") if isinstance(payload, dict) else None)
-    pms = getattr(payload, "pms", None) or (payload.get("pms") if isinstance(payload, dict) else None)
-    companyDetails = getattr(payload, "companyDetails", None) or (payload.get("companyDetails") if isinstance(payload, dict) else None)
-    propertiesList = getattr(payload, "propertiesList", None) or (payload.get("propertiesList") if isinstance(payload, dict) else None)
-    
+    submitter_category = "Innrly Notification"
+    submitter_preheader = ""
+
+    kind = _get_field(payload, "kind")
+    source = _get_field(payload, "source")
+    email = _get_field(payload, "email")
+    work_email = _get_field(payload, "work_email")
+    workEmail = _get_field(payload, "workEmail")
+    contactEmail = _get_field(payload, "contactEmail")
+    subSource = _get_field(payload, "subSource")
+    name = _get_field(payload, "name")
+    company = _get_field(payload, "company")
+    phone = _get_field(payload, "phone")
+    properties = _get_field(payload, "properties")
+    message = _get_field(payload, "message")
+    role = _get_field(payload, "role")
+    pms = _get_field(payload, "pms")
+    companyDetails = _get_field(payload, "companyDetails")
+    usersList = _get_field(payload, "users")
+    propertiesList = _get_field(payload, "propertiesList")
+    agreeVal = _get_field(payload, "agree")
+
     lead_email = email or work_email or workEmail or contactEmail
-    
-    sales_subject = f"[Lead Alert] New {kind or source or 'Lead'} Submission"
-    sales_body_rows = []
-    
+    lead_type_label = str(kind or source or "Lead")
+    sales_subject = f"[Lead Alert] New {lead_type_label} Submission"
+    sales_rows: List[Tuple[str, str]] = []
+    sales_custom_content = None
+
     if kind == "newsletter":
         submitter_email = lead_email
         submitter_subject = "Welcome to the Innrly Newsletter"
-        submitter_body = f"""<h1>Welcome to the Innrly Newsletter!</h1>
-<p>Thank you for subscribing to the Innrly monthly newsletter. We are excited to share hospitality tech insights, night audit automation tips, and back-office best practices directly to your inbox.</p>
-<p>If you didn't sign up for this newsletter, you can safely unsubscribe by clicking below.</p>
-<a href="https://innrly.com/unsubscribe?email={lead_email}" class="button">Unsubscribe</a>"""
-        
-        sales_body_rows = [
-            f"<tr><th>Source</th><td>Newsletter Subscription</td></tr>",
-            f"<tr><th>Email</th><td>{lead_email}</td></tr>",
-            f"<tr><th>Sub-Source</th><td>{subSource or 'N/A'}</td></tr>"
+        submitter_category = "Newsletter Confirmation"
+        submitter_preheader = "You're subscribed to Innrly's monthly hospitality tech insights."
+        unsub_url = f"https://innrly.com/unsubscribe?email={urllib.parse.quote_plus(str(lead_email or ''))}"
+        submitter_body = (
+            _heading_html("Welcome to the Innrly Newsletter!")
+            + _para_html(
+                "Thank you for subscribing to the Innrly monthly newsletter. We are excited to share hospitality tech insights, "
+                "night audit automation tips, and back-office best practices directly to your inbox."
+            )
+            + _para_html("If you didn't sign up for this newsletter, you can safely unsubscribe below.", margin_bottom=8)
+            + _cta_button_html("Unsubscribe", unsub_url)
+        )
+
+        sales_rows = [
+            ("Source", "Newsletter Subscription"),
+            ("Email", _format_mailto(lead_email)),
+            ("Sub-Source", _esc(subSource)),
         ]
-        
+
     elif source == "contact":
         submitter_email = lead_email
         submitter_subject = "We've Received Your Inquiry"
-        submitter_body = f"""<h1>We've Received Your Inquiry</h1>
-<p>Hi {name or 'there'},</p>
-<p>Thank you for reaching out to Innrly! We have received your message and our hospitality solutions team is already reviewing it. You can expect a response from us within one business day.</p>
-<p>Here is a summary of the details you submitted:</p>
-<table class="details-table">
-    <tr><th>Name</th><td>{name or 'N/A'}</td></tr>
-    <tr><th>Email</th><td>{lead_email or 'N/A'}</td></tr>
-    <tr><th>Company</th><td>{company or 'N/A'}</td></tr>
-    <tr><th>Phone</th><td>{phone or 'N/A'}</td></tr>
-    <tr><th>Properties</th><td>{properties or 'N/A'}</td></tr>
-    <tr><th>Message</th><td>{message or 'N/A'}</td></tr>
-</table>
-<p>In the meantime, feel free to explore our solutions or read our buyer's guide.</p>
-<a href="https://innrly.com/features" class="button">Explore Features</a>"""
-        
-        sales_body_rows = [
-            f"<tr><th>Source</th><td>Contact Form</td></tr>",
-            f"<tr><th>Name</th><td>{name or 'N/A'}</td></tr>",
-            f"<tr><th>Email</th><td>{lead_email or 'N/A'}</td></tr>",
-            f"<tr><th>Company</th><td>{company or 'N/A'}</td></tr>",
-            f"<tr><th>Phone</th><td>{phone or 'N/A'}</td></tr>",
-            f"<tr><th>Properties</th><td>{properties or 'N/A'}</td></tr>",
-            f"<tr><th>Message</th><td>{message or 'N/A'}</td></tr>"
+        submitter_category = "Inquiry Confirmation"
+        submitter_preheader = "Our hospitality solutions team has received your inquiry."
+        contact_rows = [
+            ("Name", _esc(name)),
+            ("Email", _format_mailto(lead_email)),
+            ("Company", _esc(company)),
+            ("Phone", _format_tel(phone)),
+            ("Properties", _esc(properties)),
+            ("Message", _esc(message).replace("\n", "<br>")),
         ]
-        
+        submitter_body = (
+            _heading_html("We've Received Your Inquiry")
+            + _para_html(f"Hi {_esc(name, 'there')},")
+            + _para_html(
+                "Thank you for reaching out to Innrly! We have received your message and our hospitality solutions team "
+                "is already reviewing it. You can expect a response from us within one business day."
+            )
+            + _para_html("Here is a summary of the details you submitted:", margin_bottom=12)
+            + _build_details_table_html(contact_rows)
+            + _para_html("In the meantime, feel free to explore our solutions or read our buyer's guide.", margin_bottom=8)
+            + _cta_button_html("Explore Features", "https://innrly.com/features")
+        )
+
+        sales_rows = [("Source", "Contact Form")] + contact_rows
+
     elif source == "trial":
         submitter_email = lead_email
         submitter_subject = "Your 14-Day Free Trial Request"
-        submitter_body = f"""<h1>Your 14-Day Free Trial Request</h1>
-<p>Hi {name or 'there'},</p>
-<p>Thank you for requesting a 14-day free trial of Innrly! We are setting up your sandbox environment. A member of our onboarding team will contact you shortly to schedule a quick 10-minute setup call and walk you through the platform.</p>
-<p>Here are your registration details:</p>
-<table class="details-table">
-    <tr><th>Name</th><td>{name or 'N/A'}</td></tr>
-    <tr><th>Email</th><td>{lead_email or 'N/A'}</td></tr>
-    <tr><th>Company</th><td>{company or 'N/A'}</td></tr>
-    <tr><th>Role</th><td>{role or 'N/A'}</td></tr>
-    <tr><th>Phone</th><td>{phone or 'N/A'}</td></tr>
-    <tr><th>Properties</th><td>{properties or 'N/A'}</td></tr>
-    <tr><th>PMS</th><td>{pms or 'N/A'}</td></tr>
-</table>
-<p>We look forward to helping you automate your back office!</p>
-<a href="https://innrly.com/onboarding" class="button">See Onboarding Guide</a>"""
-        
-        sales_body_rows = [
-            f"<tr><th>Source</th><td>Trial Request</td></tr>",
-            f"<tr><th>Name</th><td>{name or 'N/A'}</td></tr>",
-            f"<tr><th>Email</th><td>{lead_email or 'N/A'}</td></tr>",
-            f"<tr><th>Company</th><td>{company or 'N/A'}</td></tr>",
-            f"<tr><th>Role</th><td>{role or 'N/A'}</td></tr>",
-            f"<tr><th>Phone</th><td>{phone or 'N/A'}</td></tr>",
-            f"<tr><th>Properties</th><td>{properties or 'N/A'}</td></tr>",
-            f"<tr><th>PMS</th><td>{pms or 'N/A'}</td></tr>"
+        submitter_category = "Free Trial Request"
+        submitter_preheader = "We are setting up your Innrly 14-day trial environment."
+        trial_rows = [
+            ("Name", _esc(name)),
+            ("Email", _format_mailto(lead_email)),
+            ("Company", _esc(company)),
+            ("Role", _esc(role)),
+            ("Phone", _format_tel(phone)),
+            ("Properties", _esc(properties)),
+            ("PMS", _esc(pms)),
         ]
-        
+        submitter_body = (
+            _heading_html("Your 14-Day Free Trial Request")
+            + _para_html(f"Hi {_esc(name, 'there')},")
+            + _para_html(
+                "Thank you for requesting a 14-day free trial of Innrly! We are setting up your sandbox environment. "
+                "A member of our onboarding team will contact you shortly to schedule a quick 10-minute setup call and walk you through the platform."
+            )
+            + _para_html("Here are your registration details:", margin_bottom=12)
+            + _build_details_table_html(trial_rows)
+            + _para_html("We look forward to helping you automate your back office!", margin_bottom=8)
+            + _cta_button_html("See Onboarding Guide", "https://innrly.com/onboarding")
+        )
+
+        sales_rows = [("Source", "Trial Request")] + trial_rows
+
     elif source == "onboarding":
         c = companyDetails
         if c:
-            c_name = getattr(c, "companyName", None) or (c.get("companyName") if isinstance(c, dict) else None) or "N/A"
-            c_auth = getattr(c, "authorizedPerson", None) or (c.get("authorizedPerson") if isinstance(c, dict) else None) or "there"
-            c_email = getattr(c, "email", None) or (c.get("email") if isinstance(c, dict) else None)
-            c_mobile = getattr(c, "mobile", None) or (c.get("mobile") if isinstance(c, dict) else None) or "N/A"
-            c_work = getattr(c, "work", None) or (c.get("work") if isinstance(c, dict) else None) or "N/A"
-            c_address = getattr(c, "address", None) or (c.get("address") if isinstance(c, dict) else None) or ""
-            c_city = getattr(c, "city", None) or (c.get("city") if isinstance(c, dict) else None) or ""
-            c_state = getattr(c, "state", None) or (c.get("state") if isinstance(c, dict) else None) or ""
-            c_zip = getattr(c, "zip", None) or (c.get("zip") if isinstance(c, dict) else None) or ""
-            
+            c_name = _esc(_get_field(c, "companyName"))
+            c_auth = _esc(_get_field(c, "authorizedPerson"), "there")
+            c_email = str(_get_field(c, "email", "") or "").strip()
+
             submitter_email = c_email
             submitter_subject = "Onboarding Application Received"
+            submitter_category = "Onboarding Application"
+            submitter_preheader = f"We received your onboarding application for {_get_field(c, 'companyName', 'your company')}."
             properties_count = len(propertiesList) if propertiesList else 0
-            submitter_body = f"""<h1>Onboarding Application Received</h1>
-<p>Hi {c_auth},</p>
-<p>Thank you for submitting your onboarding application for <strong>{c_name}</strong>. We are thrilled to welcome you to the Innrly platform!</p>
-<p>Our implementation specialists are reviewing your company and property details to begin setting up your integrations (PMS, M3/QuickBooks, banking, etc.). We will contact you within 24 hours to schedule your kickoff call.</p>
-<p>Application details summarized below:</p>
-<table class="details-table">
-    <tr><th>Company Name</th><td>{c_name}</td></tr>
-    <tr><th>Authorized Person</th><td>{c_auth}</td></tr>
-    <tr><th>Contact Email</th><td>{c_email or 'N/A'}</td></tr>
-    <tr><th>Mobile Phone</th><td>{c_mobile}</td></tr>
-    <tr><th>Work Phone</th><td>{c_work}</td></tr>
-    <tr><th>Properties to Onboard</th><td>{properties_count}</td></tr>
-</table>
-<a href="https://innrly.com/onboarding" class="button">Onboarding Portal</a>"""
-            
-            sales_body_rows = [
-                f"<tr><th>Source</th><td>Onboarding Application</td></tr>",
-                f"<tr><th>Company Name</th><td>{c_name}</td></tr>",
-                f"<tr><th>Authorized Person</th><td>{c_auth}</td></tr>",
-                f"<tr><th>Email</th><td>{c_email or 'N/A'}</td></tr>",
-                f"<tr><th>Address</th><td>{c_address}, {c_city}, {c_state} {c_zip}</td></tr>",
-                f"<tr><th>Mobile</th><td>{c_mobile}</td></tr>",
-                f"<tr><th>Work Phone</th><td>{c_work}</td></tr>",
-                f"<tr><th>Properties Count</th><td>{properties_count}</td></tr>"
-            ]
+            users_count = len(usersList) if usersList else 0
+
+            submitter_sections = _build_onboarding_sections_html(
+                c,
+                usersList,
+                propertiesList,
+                agree_val=agreeVal,
+                include_decision_maker=False,
+            )
+            submitter_body = (
+                _heading_html("Onboarding Application Received")
+                + _para_html(f"Hi {c_auth},")
+                + _para_html(
+                    f"Thank you for submitting your onboarding application for <strong>{c_name}</strong>. "
+                    "We are thrilled to welcome you to the Innrly platform!"
+                )
+                + _para_html(
+                    "Our implementation specialists are reviewing your company and property details to begin setting up "
+                    "your integrations (PMS, M3/QuickBooks, banking, and related systems). We will contact you within 24 hours "
+                    "to schedule your kickoff call."
+                )
+                + submitter_sections
+                + _para_html("Thank you!<br><strong>The Innrly Team</strong>", margin_bottom=8)
+                + _cta_button_html("Onboarding Portal", "https://innrly.com/onboarding")
+            )
+
+            sales_sections = _build_onboarding_sections_html(
+                c,
+                usersList,
+                propertiesList,
+                agree_val=agreeVal,
+                include_decision_maker=True,
+            )
+            sales_summary_table = _build_details_table_html([
+                ("Source", "Onboarding Application"),
+                ("Users Count", str(users_count)),
+                ("Properties Count", str(properties_count)),
+            ])
+            sales_custom_content = (
+                _heading_html(f"New Lead Received ({lead_type_label})")
+                + _para_html("A new lead submission was captured. Details are provided below:")
+                + sales_summary_table
+                + sales_sections
+            )
 
     errors = []
     # Send Submitter Confirmation (blocked if disposable or invalid MX domain)
@@ -1179,26 +1480,38 @@ def trigger_lead_emails(payload) -> tuple[bool, Optional[str]]:
         is_disp = is_disposable_email(submitter_email)
         mx_valid, _ = has_valid_mx_record(submitter_email)
         if not is_disp and mx_valid:
-            html_submitter = get_email_template(submitter_subject, submitter_body)
+            html_submitter = get_email_template(
+                submitter_subject,
+                submitter_body,
+                preheader=submitter_preheader,
+                category=submitter_category,
+            )
             ok, err = send_email_safe(submitter_email, submitter_subject, html_submitter)
             if not ok:
                 errors.append(f"Submitter email failed: {err}")
         else:
             print(f"[Anti-Spam] Skipped outbound confirmation email to invalid/disposable address: {submitter_email}")
-        
+
     # Send Internal Lead Alert Notifications (sales@innrly.com & contact@innrly.com)
-    if sales_body_rows:
-        rows_str = "\n".join(sales_body_rows)
-        sales_content = f"""<h1>New Lead Received ({source or kind})</h1>
-<p>A new lead submission was captured. Details are provided below:</p>
-<table class="details-table">
-    {rows_str}
-</table>"""
-        html_sales = get_email_template(sales_subject, sales_content)
-        
+    if sales_custom_content or sales_rows:
+        if sales_custom_content:
+            sales_content = sales_custom_content
+        else:
+            sales_content = (
+                _heading_html(f"New Lead Received ({lead_type_label})")
+                + _para_html("A new lead submission was captured. Details are provided below:")
+                + _build_details_table_html(sales_rows)
+            )
+        html_sales = get_email_template(
+            sales_subject,
+            sales_content,
+            preheader=f"New {lead_type_label} submission received.",
+            category="Internal Lead Alert",
+        )
+
         # Primary internal recipient list
         notification_recipients = ["sales@innrly.com", "contact@innrly.com"]
-        
+
         # Include any configured admin email if defined in settings
         smtp_cfg = get_smtp_config()
         configured_admin = smtp_cfg.get("admin_email")
@@ -1207,7 +1520,7 @@ def trigger_lead_emails(payload) -> tuple[bool, Optional[str]]:
                 clean_extra = extra.strip()
                 if clean_extra and clean_extra.lower() not in [r.lower() for r in notification_recipients]:
                     notification_recipients.append(clean_extra)
-                    
+
         for recipient in notification_recipients:
             ok, err = send_email_safe(recipient, sales_subject, html_sales)
             if not ok:
@@ -1423,6 +1736,7 @@ class LeadPayload(BaseModel):
     companyDetails: Optional[CompanyDetails] = None
     users: Optional[List[OnboardingUser]] = None
     propertiesList: Optional[List[OnboardingProperty]] = None
+    agree: Optional[bool] = None
 
 class UpdateContactLeadPayload(BaseModel):
     name: Optional[str] = None
@@ -3554,11 +3868,25 @@ async def test_smtp_connection(payload: TestSmtpPayload, current_user: dict = De
     to_email = payload.to_email or user or from_email or "donotreply@innrly.com"
     
     try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = "Innrly Control Hub: SMTP Connection Test"
-        msg["From"] = from_email
-        msg["To"] = to_email
-        msg.attach(MIMEText(f"<h3>Innrly SMTP Test Succeeded</h3><p>Outgoing mail server at <b>{host}:{port}</b> is operational.</p>", "html"))
+        test_body = (
+            _heading_html("Innrly SMTP Test Succeeded")
+            + _para_html(
+                f"Outgoing mail server at <strong>{_esc(host)}:{_esc(port)}</strong> is operational.",
+                margin_bottom=0,
+            )
+        )
+        test_html = get_email_template(
+            "Innrly Control Hub: SMTP Connection Test",
+            test_body,
+            preheader="SMTP connection test succeeded.",
+            category="System Diagnostics",
+        )
+        msg = _build_email_message(
+            from_email,
+            to_email,
+            "Innrly Control Hub: SMTP Connection Test",
+            test_html,
+        )
         
         with smtplib.SMTP(host, port, timeout=15) as server:
             if user and password:

@@ -21,6 +21,7 @@ import { Route as HotelBackOfficeAutomationRouteImport } from './routes/hotel-ba
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as OnboardingEmailPreviewRouteImport } from './routes/onboarding-email-preview'
 import { Route as OrbPreviewRouteImport } from './routes/orb-preview'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -141,6 +142,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingEmailPreviewRoute = OnboardingEmailPreviewRouteImport.update({
+  id: '/onboarding-email-preview',
+  path: '/onboarding-email-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrbPreviewRoute = OrbPreviewRouteImport.update({
@@ -469,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/onboarding': typeof OnboardingRoute
+  '/onboarding-email-preview': typeof OnboardingEmailPreviewRoute
   '/orb-preview': typeof OrbPreviewRoute
   '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -542,6 +549,7 @@ export interface FileRoutesByTo {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/onboarding': typeof OnboardingRoute
+  '/onboarding-email-preview': typeof OnboardingEmailPreviewRoute
   '/orb-preview': typeof OrbPreviewRoute
   '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -617,6 +625,7 @@ export interface FileRoutesById {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/onboarding': typeof OnboardingRoute
+  '/onboarding-email-preview': typeof OnboardingEmailPreviewRoute
   '/orb-preview': typeof OrbPreviewRoute
   '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -693,6 +702,7 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/onboarding'
+    | '/onboarding-email-preview'
     | '/orb-preview'
     | '/pricing'
     | '/robots.txt'
@@ -766,6 +776,7 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/onboarding'
+    | '/onboarding-email-preview'
     | '/orb-preview'
     | '/pricing'
     | '/robots.txt'
@@ -840,6 +851,7 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/onboarding'
+    | '/onboarding-email-preview'
     | '/orb-preview'
     | '/pricing'
     | '/robots.txt'
@@ -915,6 +927,7 @@ export interface RootRouteChildren {
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   OnboardingRoute: typeof OnboardingRoute
+  OnboardingEmailPreviewRoute: typeof OnboardingEmailPreviewRoute
   OrbPreviewRoute: typeof OrbPreviewRoute
   PricingRoute: typeof PricingRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -1051,6 +1064,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding-email-preview': {
+      id: '/onboarding-email-preview'
+      path: '/onboarding-email-preview'
+      fullPath: '/onboarding-email-preview'
+      preLoaderRoute: typeof OnboardingEmailPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orb-preview': {
@@ -1519,6 +1539,7 @@ const rootRouteChildren: RootRouteChildren = {
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   OnboardingRoute: OnboardingRoute,
+  OnboardingEmailPreviewRoute: OnboardingEmailPreviewRoute,
   OrbPreviewRoute: OrbPreviewRoute,
   PricingRoute: PricingRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
