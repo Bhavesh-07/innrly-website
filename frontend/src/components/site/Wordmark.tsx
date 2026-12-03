@@ -27,7 +27,6 @@ export function Wordmark({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <title>Innrly</title>
       <path
         d="M992.597 500H1024.39L955.387 615.5H925.387L946.887 579L921.387 500H951.469L965.887 552L992.597 500Z"
         fill="currentColor"
